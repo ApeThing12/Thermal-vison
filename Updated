@@ -1,0 +1,231 @@
+-- thermal vision
+-- default key is keypadminus, click the keybind button to change it
+
+local Players = cloneref(game:GetService("Players"))
+local RunService = cloneref(game:GetService("RunService"))
+local UIS = cloneref(game:GetService("UserInputService"))
+local Lighting = cloneref(game:GetService("Lighting"))
+local CoreGui = cloneref(game:GetService("CoreGui"))
+
+local lp = Players.LocalPlayer
+local bindKey = Enum.KeyCode.KeypadMinus
+local listening = false
+local on = false
+
+writefile("BEEPINGSOUNDTHERMAL.mp3", request({
+	Url = "https://github.com/BongCloudMaster/meetthegrahams/raw/refs/heads/main/beepingsoundthermal.mp3",
+	Method = "GET",
+}).Body)
+
+local beep = Instance.new("Sound")
+beep.SoundId = getcustomasset("BEEPINGSOUNDTHERMAL.mp3", false)
+beep.Volume = 0.5
+beep.Parent = CoreGui
+
+local thermal = Instance.new("ColorCorrectionEffect")
+thermal.Saturation = -1
+thermal.Brightness = -0.02
+thermal.Name = " TVG.7% "
+thermal.Enabled = false
+thermal.Parent = Lighting
+
+local highlights = {}
+local lastBeep = {}
+
+local function clearHighlight(plr)
+	local h = highlights[plr]
+	if h then
+		h:Destroy()
+		highlights[plr] = nil
+	end
+end
+
+local function watchPlayer(plr)
+	if plr == lp then return end
+	local function setup(char)
+		clearHighlight(plr)
+		local hum = char:WaitForChild("Humanoid")
+		local h = Instance.new("Highlight")
+		h.Adornee = char
+		h.Enabled = on
+		h.DepthMode = Enum.HighlightDepthMode.Occluded
+		h.FillColor = Color3.fromRGB(0, 255, 255)
+		h.FillTransparency = 0.4
+		h.OutlineTransparency = 1
+		h.Parent = CoreGui
+		highlights[plr] = h
+		hum.Died:Connect(function()
+			clearHighlight(plr)
+		end)
+	end
+	if plr.Character then
+		task.spawn(setup, plr.Character)
+	end
+	plr.CharacterAdded:Connect(setup)
+	plr.CharacterRemoving:Connect(function()
+		clearHighlight(plr)
+	end)
+end
+
+for _, p in ipairs(Players:GetPlayers()) do
+	task.spawn(watchPlayer, p)
+end
+Players.PlayerAdded:Connect(watchPlayer)
+Players.PlayerRemoving:Connect(function(p)
+	clearHighlight(p)
+end)
+
+local refresh
+local function setOn(v)
+	on = v
+	thermal.Enabled = v
+	for _, h in pairs(highlights) do
+		h.Enabled = v
+	end
+	if refresh then refresh() end
+end
+
+UIS.InputBegan:Connect(function(input, gpe)
+	if gpe then return end
+	if listening then return end
+	if input.KeyCode == bindKey then
+		setOn(not on)
+	end
+end)
+
+RunService.Heartbeat:Connect(function()
+	if not on then return end
+	local myChar = lp.Character
+	local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+	if not myRoot then return end
+	for plr in pairs(highlights) do
+		local char = plr.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if root then
+			local d = (myRoot.Position - root.Position).Magnitude
+			if d <= 100 then
+				local interval = math.clamp((d - 5) / 95, 0.7, 1.0)
+				local now = tick()
+				if now - (lastBeep[plr] or 0) >= interval then
+					lastBeep[plr] = now
+					task.spawn(function()
+						local s = beep:Clone()
+						s.Parent = char.PrimaryPart or root
+						s:Play()
+						s.Ended:Wait()
+						s:Destroy()
+					end)
+				end
+			end
+		end
+	end
+end)
+
+-- gui
+local gui = Instance.new("ScreenGui")
+gui.Name = "ThermalGUI"
+gui.ResetOnSpawn = false
+gui.Parent = lp:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 220, 0, 140)
+frame.Position = UDim2.new(0, 20, 0, 100)
+frame.BackgroundColor3 = Color3.fromRGB(30, 30, 35)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = gui
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 28)
+title.BackgroundColor3 = Color3.fromRGB(20, 20, 25)
+title.BorderSizePixel = 0
+title.Text = "Thermal Vision"
+title.TextColor3 = Color3.fromRGB(255, 255, 255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 15
+title.Parent = frame
+
+local status = Instance.new("TextLabel")
+status.Size = UDim2.new(1, 0, 0, 24)
+status.Position = UDim2.new(0, 0, 0, 32)
+status.BackgroundTransparency = 1
+status.Text = "OFF"
+status.TextColor3 = Color3.fromRGB(255, 80, 80)
+status.Font = Enum.Font.GothamBold
+status.TextSize = 15
+status.Parent = frame
+
+local toggleBtn = Instance.new("TextButton")
+toggleBtn.Size = UDim2.new(1, -20, 0, 32)
+toggleBtn.Position = UDim2.new(0, 10, 0, 60)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+toggleBtn.BorderSizePixel = 0
+toggleBtn.Text = "Turn ON"
+toggleBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+toggleBtn.Font = Enum.Font.Gotham
+toggleBtn.TextSize = 14
+toggleBtn.Parent = frame
+
+local keyBtn = Instance.new("TextButton")
+keyBtn.Size = UDim2.new(1, -20, 0, 32)
+keyBtn.Position = UDim2.new(0, 10, 0, 98)
+keyBtn.BackgroundColor3 = Color3.fromRGB(50, 50, 60)
+keyBtn.BorderSizePixel = 0
+keyBtn.Text = "Keybind: " .. bindKey.Name
+keyBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+keyBtn.Font = Enum.Font.Gotham
+keyBtn.TextSize = 14
+keyBtn.Parent = frame
+
+refresh = function()
+	if on then
+		status.Text = "ON"
+		status.TextColor3 = Color3.fromRGB(80, 255, 120)
+		toggleBtn.Text = "Turn OFF"
+	else
+		status.Text = "OFF"
+		status.TextColor3 = Color3.fromRGB(255, 80, 80)
+		toggleBtn.Text = "Turn ON"
+	end
+	keyBtn.Text = "Keybind: " .. bindKey.Name
+end
+
+toggleBtn.MouseButton1Click:Connect(function()
+	setOn(not on)
+end)
+
+keyBtn.MouseButton1Click:Connect(function()
+	listening = true
+	keyBtn.Text = "Press a key..."
+end)
+
+UIS.InputBegan:Connect(function(input, gpe)
+	if listening and input.UserInputType == Enum.UserInputType.Keyboard and not gpe then
+		bindKey = input.KeyCode
+		listening = false
+		refresh()
+	end
+end)
+
+local dragging, dragStart, startPos
+frame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+	end
+end)
+frame.InputChanged:Connect(function(input)
+	if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+		local delta = input.Position - dragStart
+		frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+	end
+end)
+UIS.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 then
+		dragging = false
+	end
+end)
+
+refresh()
+print("thermal loaded")
